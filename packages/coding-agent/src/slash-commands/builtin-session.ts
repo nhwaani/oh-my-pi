@@ -615,15 +615,6 @@ export const BUILTIN_SESSION_SLASH_COMMANDS: ReadonlyArray<SlashCommandSpec> = [
 		},
 	},
 	{
-		name: "files",
-		icon: "tree",
-		description: "Toggle and focus the workspace file explorer & activity sidebar",
-		handleTui: (_command, runtime) => {
-			runtime.ctx.shell.toggleSidebar();
-			clearSubmittedText(runtime);
-		},
-	},
-	{
 		name: "local",
 		icon: "pencil",
 		description: "Open a session local:// file in $EDITOR (picker when no name given)",

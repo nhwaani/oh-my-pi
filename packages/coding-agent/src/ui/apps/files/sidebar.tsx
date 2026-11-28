@@ -1,58 +1,85 @@
 /** @jsxImportSource @oh-my-pi/pi-tui */
 /**
- * The Narsil-style file explorer sidebar & File History modal:
+ * The file-activity sidebar: a fixed ~28×height column on the right side of
+ * the transcript that tracks file paths touched by tool calls, showing an
+ * activity mark per file.
  *
- * - `FilesSidebar`: left-docked bordered workspace tree (`┌ files ──┐`) with
- *   auto-opened touched folders, live marks (`▶`, `+`, `~`, `○`, `✗`),
- *   `ELSEWHERE` external files, and contextual footer (`+new ~chg ○read ▶now`
- *   at rest, `↑↓ · enter open · esc` when focused).
- * - `FileHistoryModal`: centered bordered modal (`┌ ~/path/to/file.py ──┐`)
- *   opened on `Enter`, showing every timestamped `created` / `edited` (+/- diff) /
- *   `read` step newest-first plus `NOT YET COMMITTED` git diff, with `Enter`
- *   jumping to that step in the conversation.
+ * ┌ Mark key ─────┐
+ * │  ○ read       │
+ * │  ~ changed    │
+ * │  + created    │
+ * │  ▶ active     │
+ * │  ✗ error      │
+ * └───────────────┘
+ *
+ * The list shows the most-recently-touched file first and truncates paths to
+ * fit the sidebar width.
  */
-import type { JSXNode } from "@oh-my-pi/pi-tui";
-import { type FileActivityModel, type FileHistoryView, type FileMark, MARK_GLYPH, MARK_TONE } from "./sidebar-model";
+import { computed, type JSXNode } from "@oh-my-pi/pi-tui";
+import type { FileActivityModel, FileEntry, FileMark } from "./sidebar-model";
 
-export const STATUS_MARK: Record<Exclude<FileMark, "none" | "disk">, string> = {
-	read: MARK_GLYPH.read,
-	changed: MARK_GLYPH.changed,
-	created: MARK_GLYPH.created,
-	active: MARK_GLYPH.active,
-	error: MARK_GLYPH.error,
+/** The mark character for each file activity. */
+export const STATUS_MARK: Record<FileMark, string> = {
+	read: "○",
+	changed: "~",
+	created: "+",
+	active: "▶",
+	error: "✗",
 };
 
-export const STATUS_TONE: Record<Exclude<FileMark, "none" | "disk">, string> = {
-	read: MARK_TONE.read,
-	changed: MARK_TONE.changed,
-	created: MARK_TONE.created,
-	active: MARK_TONE.active,
-	error: MARK_TONE.error,
+/** Tone label for each activity mark. */
+export const STATUS_TONE: Record<FileMark, string> = {
+	read: "muted",
+	changed: "warning",
+	created: "success",
+	active: "accent",
+	error: "error",
 };
 
+/** Truncate `path` to `max` cells from the right (file name kept). */
+function truncatePath(path: string, max: number): string {
+	if (path.length <= max) return path;
+	const slash = path.lastIndexOf("/");
+	if (slash >= 0) {
+		const base = path.slice(slash + 1);
+		if (base.length + 2 <= max) return `…/${base}`;
+	}
+	return `…${path.slice(path.length - max + 1)}`;
+}
+
+/** Properties of the {@link FilesSidebar} component. */
 export interface FilesSidebarProps {
 	readonly model: FileActivityModel;
 }
 
-/** Left-side workspace explorer & file-activity panel. */
+/** The file-activity sidebar component. */
 export function FilesSidebar(props: FilesSidebarProps): JSXNode {
-	return <col role="omp.app.files.side" key="files-sidebar" term={{ fileModel: props.model }} />;
-}
+	const entries = computed(() => props.model.entries());
 
-export interface FileHistoryModalProps {
-	readonly model: FileActivityModel;
-	readonly view: FileHistoryView;
-}
-
-/** Centered overlay window showing what the session did to one file + uncommitted git diff. */
-export function FileHistoryModal(props: FileHistoryModalProps): JSXNode {
 	return (
-		<overlay
-			key="file-history-modal"
-			size="lg"
-			modal
-			role="omp.app.files.history"
-			term={{ fileModel: props.model, historyView: props.view, width: 88 }}
-		/>
+		<col role="omp.app.files.side" key="files-sidebar" term={{ fileModel: props.model }}>
+			{() => {
+				const list = entries();
+				return list.length === 0 ? (
+					<text key="empty" spans={[{ s: "muted", t: "No file activity yet" }]} />
+				) : (
+					list.map(entry => <FileRow entry={entry} />)
+				);
+			}}
+		</col>
+	);
+}
+
+/** A single file row in the sidebar. */
+function FileRow(props: { readonly entry: FileEntry }): JSXNode {
+	const entry = props.entry;
+	const mark = STATUS_MARK[entry.mark];
+	const tone = STATUS_TONE[entry.mark];
+	const path = truncatePath(entry.path, 24);
+	return (
+		<row key={`file:${entry.path}`} gap="xs" align="center" role={() => `omp.app.files.row.${entry.mark}`}>
+			<text role={`omp.app.files.mark.${entry.mark}`} spans={[{ s: `${tone}`, t: mark }]} />
+			<text spans={[{ s: "mono", t: path }]} truncate="end" />
+		</row>
 	);
 }

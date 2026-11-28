@@ -2218,7 +2218,6 @@ export class EventController {
 				group.updateArgs(event.args, event.toolCallId);
 				this.ctx.pendingTools.set(event.toolCallId, group);
 				this.#toolTimelineComponents.set(event.toolCallId, group);
-				this.ctx.shell.filesModel.attachCallAnchor(event.toolCallId, group.block.node);
 				this.#settleHeldCompletionIfPresent(event.toolCallId, group);
 				this.#startToolApprovalPreview(event.toolCallId);
 				return;
@@ -2234,7 +2233,6 @@ export class EventController {
 			component.setArgsComplete(event.toolCallId);
 			component.setExecutionStarted(event.toolCallId);
 			this.#executionStartedCallIds.add(event.toolCallId);
-			this.ctx.shell.filesModel.attachCallAnchor(event.toolCallId, component.block.node);
 			this.#settleHeldCompletionIfPresent(event.toolCallId, component);
 		} else {
 			// The tool is about to run, so its arguments are final and validated.
@@ -2264,7 +2262,6 @@ export class EventController {
 				component.setArgsComplete(event.toolCallId);
 				component.setExecutionStarted(event.toolCallId);
 				this.#executionStartedCallIds.add(event.toolCallId);
-				this.ctx.shell.filesModel.attachCallAnchor(event.toolCallId, component.block.node);
 			}
 		}
 		this.#startToolApprovalPreview(event.toolCallId);

@@ -252,7 +252,6 @@ import {
 	getRunningSubagentBadgeRegistry,
 } from "./view-model/overlays/running-subagent-badge";
 import { SessionObserverRegistry } from "../task/session-observer-registry";
-import { type SubagentEventPayload, TASK_SUBAGENT_EVENT_CHANNEL } from "../task/types";
 import { createSessionTeardown, type SessionTeardown } from "./session-teardown";
 import { sanitizeStatusText } from "./view-model/chrome/shared";
 import { invokeSkillCommandFromText, isKnownSkillCommand } from "./skill-command";
@@ -1506,24 +1505,6 @@ export class InteractiveMode implements InteractiveModeContext {
 						return;
 					}
 					this.#handleJudgmentBatchProgress(data);
-				}),
-			);
-		}
-		this.shell.filesModel.setCwd(this.sessionManager.getCwd());
-		const subBus = this.#subagentEventBus ?? this.#eventBus;
-		if (subBus) {
-			this.#eventBusUnsubscribers.push(
-				subBus.on(TASK_SUBAGENT_EVENT_CHANNEL, raw => {
-					if (!raw || typeof raw !== "object" || !("id" in raw) || !("event" in raw)) return;
-					const payload = raw as SubagentEventPayload;
-					const ev = payload.event;
-					if (ev.type === "tool_execution_start") {
-						this.shell.filesModel.notifyToolStarted(`${payload.id}:${ev.toolCallId}`, ev.toolName, ev.args, {
-							agentId: payload.id,
-						});
-					} else if (ev.type === "tool_execution_end") {
-						this.shell.filesModel.notifyToolCompleted(`${payload.id}:${ev.toolCallId}`, ev.toolName, ev.isError);
-					}
 				}),
 			);
 		}

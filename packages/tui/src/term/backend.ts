@@ -267,11 +267,8 @@ function isFullscreen(node: UiNode): boolean {
 	return node.kind === "overlay" && "size" in props && props.size === "full";
 }
 
-/** Responsive width of the left-docked sidebar panel (0 when terminal < 68 columns). */
-function sidebarCols(totalColumns: number): number {
-	if (totalColumns < 68) return 0;
-	return Math.max(24, Math.min(36, Math.floor(totalColumns * 0.26)));
-}
+/** The default width of the sidebar panel in cells. */
+const SIDEBAR_WIDTH = 28;
 
 /** Columns a non-fullscreen overlay takes: its `size` fraction of the screen,
  * or the terminal-only `term.width` (`"full"`, or a cell count) for sheets
@@ -638,14 +635,6 @@ export class TermBackend {
 		return true;
 	}
 
-	/** Scroll the fullscreen transcript to reveal `node` at the top of the viewport. */
-	scrollToNode(node: UiNode, rowOffset = 0): boolean {
-		if (!this.#running || !this.#window) return false;
-		this.#anchor = { node, row: Math.max(0, rowOffset) };
-		this.requestRender();
-		return true;
-	}
-
 	/** Open a terminal-local transcript search without moving focus or editing the composer's draft. */
 	openSearch(): boolean {
 		if (!this.#running || !this.#window || !this.#searchable()) return false;
@@ -1006,30 +995,13 @@ export class TermBackend {
 			this.#nextPin = this.#pin;
 			return { viewport: [], cursor, fullscreen: rows };
 		}
-		const sidebarNodes = flush ? [] : this.#surface.sidebar();
-		const sideWidth = sidebarNodes.length > 0 ? sidebarCols(width) : 0;
 		if (screen === "fullscreen" && !flush) {
 			const modal = layer.some(
 				node => node.kind === "overlay" && (node.props() as { modal?: boolean }).modal === true,
 			);
 			if (modal) this.#pointer?.blur();
-			const mainWidth = width - sideWidth;
-			const sessionHits: { hit: Hit; top: number; left: number }[] = [];
-			const session = this.#composeSession(mainWidth, height, sessionHits, !modal);
-			cursor = session.cursor ? { row: session.cursor.row, col: session.cursor.col + sideWidth } : null;
-			if (sideWidth > 0) {
-				const sidebarBlock = this.#paint(sidebarNodes[0]!, sideWidth, height);
-				const sRows = sidebarBlock.rows;
-				const gap = " ".repeat(sideWidth);
-				for (let i = 0; i < session.rows.length; i++) {
-					const side = i < sRows.length ? padTo(sRows[i]!, sideWidth) : gap;
-					session.rows[i] = side + padTo(sliceColumns(session.rows[i]!, 0, mainWidth), mainWidth);
-				}
-				for (const hit of sidebarBlock.hits ?? []) hits.push({ hit, top: 0, left: 0 });
-			}
-			for (const entry of sessionHits) {
-				hits.push({ hit: entry.hit, top: entry.top, left: entry.left + sideWidth });
-			}
+			const session = this.#composeSession(width, height, hits, !modal);
+			cursor = session.cursor;
 			for (const node of layer) place(session.rows, node);
 			this.#hits = hits;
 			// The normal screen stays as it was under the alternate one.
@@ -1395,27 +1367,29 @@ export class TermBackend {
 			if (cursor) cursor = cursor.row >= hidden ? { row: cursor.row - hidden, col: cursor.col } : null;
 			for (const entry of hits) (entry as { top: number }).top -= hidden;
 		}
-		// Sidebar (inline mode): dock on the LEFT before modal overlays draw centered over the whole screen.
-		if (sideWidth > 0) {
-			const mainWidth = width - sideWidth;
-			const targetHeight = Math.max(viewport.length, Math.min(height, 18));
-			const sidebarBlock = this.#paint(sidebarNodes[0]!, sideWidth, targetHeight);
-			const sRows = sidebarBlock.rows;
-			const gap = " ".repeat(sideWidth);
-			while (viewport.length < sRows.length) viewport.unshift("");
-			const shiftDown = Math.max(0, sRows.length - dockTop - (viewport.length - sRows.length));
-			void shiftDown;
-			for (let i = 0; i < viewport.length; i++) {
-				const side = i < sRows.length ? padTo(sRows[i]!, sideWidth) : gap;
-				viewport[i] = side + padTo(sliceColumns(viewport[i]!, 0, mainWidth), mainWidth);
-			}
-			if (cursor) cursor = { row: cursor.row, col: cursor.col + sideWidth };
-			for (const entry of hits) (entry as { left: number }).left += sideWidth;
-			for (const hit of sidebarBlock.hits ?? []) hits.push({ hit, top: 0, left: 0 });
-		}
 
 		if (layer.length > 0) for (; free > 0; free--) viewport.push("");
 		for (const node of layer) place(viewport, node);
+
+		// Sidebar: paint the sidebar panel and append its rows to the right of the viewport.
+		const sidebarNodes = this.#surface.sidebar();
+		if (sidebarNodes.length > 0 && !flush && this.#options.screen?.() !== "fullscreen" && width > SIDEBAR_WIDTH) {
+			const sidebarBlock = this.#paint(sidebarNodes[0]!, SIDEBAR_WIDTH, height);
+			const sRows = sidebarBlock.rows;
+			const mainWidth = width - SIDEBAR_WIDTH;
+			const gap = " ".repeat(SIDEBAR_WIDTH);
+			const padSide = (row: string): string => padTo(row, SIDEBAR_WIDTH);
+			for (let i = 0; i < viewport.length; i++) {
+				const side = i < sRows.length ? padSide(sRows[i]!) : gap;
+				viewport[i] = padTo(sliceColumns(viewport[i]!, 0, mainWidth), mainWidth) + side;
+			}
+			if (sRows.length > viewport.length) {
+				for (let i = viewport.length; i < sRows.length; i++) {
+					viewport.push(" ".repeat(mainWidth) + padSide(sRows[i]!));
+				}
+			}
+		}
+
 		this.#hits = hits;
 		return { ...(history ? { history } : {}), viewport, cursor };
 	}

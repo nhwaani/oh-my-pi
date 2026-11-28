@@ -182,8 +182,6 @@ export interface Host {
 	 * fullscreen page up, native rendering), so the caller's key can go elsewhere.
 	 */
 	scroll(by: TranscriptScroll): boolean;
-	/** Scroll the fullscreen transcript window to reveal `node` at the top. False when unavailable. */
-	scrollToNode(node: UiNode, rowOffset?: number): boolean;
 	/** Open find in the visible terminal transcript. False when unavailable. */
 	openSearch(): boolean;
 	/** Copy its active selection. False when there is none. */
@@ -266,7 +264,6 @@ type Renderer = Pick<
 	| "checkoutShown"
 	| "setMouse"
 	| "scroll"
-	| "scrollToNode"
 	| "openSearch"
 	| "copySelection"
 	| "extendSelection"
@@ -406,7 +403,6 @@ export async function startHost(options: HostOptions): Promise<Host> {
 			checkoutShown: () => connection.checkout(),
 			setMouse: tracking => driver.setMouse(tracking),
 			scroll: () => false,
-			scrollToNode: () => false,
 			openSearch: () => false,
 			copySelection: () => false,
 			extendSelection: () => false,
@@ -485,7 +481,6 @@ export async function startHost(options: HostOptions): Promise<Host> {
 				if (tracking === "off") backend.clearHover();
 			},
 			scroll: by => backend.scroll(by),
-			scrollToNode: (node, rowOffset) => backend.scrollToNode(node, rowOffset),
 			openSearch: () => backend.openSearch(),
 			copySelection: () => backend.copySelection(),
 			extendSelection: motion => backend.extendSelection(motion),
@@ -546,7 +541,6 @@ export async function startHost(options: HostOptions): Promise<Host> {
 		},
 		setMouse: tracking => renderer.setMouse(tracking),
 		scroll: by => renderer.scroll(by),
-		scrollToNode: (node, rowOffset) => renderer.scrollToNode(node, rowOffset),
 		openSearch: () => renderer.openSearch(),
 		copySelection: () => renderer.copySelection(),
 		extendSelection: motion => renderer.extendSelection(motion),
