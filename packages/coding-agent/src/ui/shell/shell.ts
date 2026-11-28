@@ -38,7 +38,8 @@ import type { TranscriptScroll } from "@oh-my-pi/pi-tui/term/backend";
 import { staticEnvironment } from "@oh-my-pi/pi-tui/term/paint";
 import { renderBlock } from "@oh-my-pi/pi-tui/term/render";
 import { FileActivityModel } from "../apps/files/sidebar-model";
-import { FilesSidebar } from "../apps/files/sidebar";
+import { FileHistoryModal, FilesSidebar } from "../apps/files/sidebar";
+import type { OverlayHandle } from "./overlays";
 
 let terminalStylesLoaded = false;
 /**
@@ -117,8 +118,8 @@ export class Shell {
 	#host: Host | undefined;
 	#theme: Accessor<Theme> | undefined;
 	#sidebarVisible: Signal<boolean> = signal(false);
+	#historyOverlay: OverlayHandle | undefined;
 	readonly filesModel = new FileActivityModel();
-
 	constructor() {
 		this.overlays = new Overlays({
 			focused: () => this.surface.focused(),
@@ -134,6 +135,24 @@ export class Shell {
 			layer: this.overlays.nodes,
 			sidebar: () => (this.#sidebarVisible() ? FilesSidebar({ model: this.filesModel }) : undefined),
 		}));
+		this.filesModel.onRequestUnfocus = () => this.focus(null);
+		this.filesModel.onHistoryModalChange = view => {
+			this.#historyOverlay?.close();
+			this.#historyOverlay = undefined;
+			if (view) {
+				this.#historyOverlay = this.overlays.show(() => FileHistoryModal({ model: this.filesModel, view }), {
+					onClose: () => {
+						this.#historyOverlay = undefined;
+						if (this.filesModel.historyModal()) this.filesModel.closeFileHistory();
+					},
+				});
+			}
+		};
+		this.filesModel.onJumpToNode = node => {
+			this.focus(null);
+			this.filesModel.setFocused(false);
+			this.#host?.scrollToNode(node, 0);
+		};
 	}
 
 	/** Whether Tern renders the UI natively (reactive; false until started). */
@@ -173,6 +192,11 @@ export class Shell {
 	 */
 	scrollTranscript(by: TranscriptScroll): boolean {
 		return this.#host?.scroll(by) ?? false;
+	}
+
+	/** Scroll the fullscreen transcript to reveal `node` at the top; false when unavailable. */
+	scrollToNode(node: UiNode, rowOffset = 0): boolean {
+		return this.#host?.scrollToNode(node, rowOffset) ?? false;
 	}
 
 	/** Set inline mouse reporting; a modal screen's override lasts until it closes. */
@@ -308,9 +332,41 @@ export class Shell {
 		return false;
 	}
 
-	/** Toggle the file-activity sidebar visibility. */
-	toggleSidebar(): void {
-		this.#sidebarVisible.set(!this.#sidebarVisible.peek());
+	/**
+	 * Three-state Narsil-style file explorer cycle (Alt+S or `/files`):
+	 * - Hidden → open and focus sidebar (`↑`/`↓`/`Enter`/`Esc`)
+	 * - Open & unfocused → focus sidebar
+	 * - Open & focused → hide sidebar and return focus to composer
+	 */
+	toggleSidebar(mode?: "toggle" | "open" | "close" | "focus"): void {
+		if (mode === "close") {
+			this.filesModel.closeFileHistory();
+			this.filesModel.setFocused(false);
+			this.#sidebarVisible.set(false);
+			this.focus(null);
+			return;
+		}
+		const visible = this.#sidebarVisible.peek();
+		const sidebarNode = this.surface.sidebar()[0] ?? null;
+		const currentlyFocused =
+			visible && (this.filesModel.focused() || (sidebarNode !== null && this.surface.focused() === sidebarNode));
+
+		if (!visible || mode === "open") {
+			this.#sidebarVisible.set(true);
+			const nextNode = this.surface.sidebar()[0] ?? null;
+			this.filesModel.setFocused(true);
+			if (nextNode) this.surface.focus(nextNode);
+			return;
+		}
+		if (!currentlyFocused || mode === "focus") {
+			this.filesModel.setFocused(true);
+			if (sidebarNode) this.surface.focus(sidebarNode);
+			return;
+		}
+		this.filesModel.closeFileHistory();
+		this.filesModel.setFocused(false);
+		this.#sidebarVisible.set(false);
+		this.focus(null);
 	}
 
 	/** Whether the file-activity sidebar is currently visible. */

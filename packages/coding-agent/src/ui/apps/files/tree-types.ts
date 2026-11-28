@@ -1,19 +1,11 @@
 /**
- * File-activity sidebar tree types: a nested file tree with activity marks.
- *
- * {@link treeEntries} builds the sorted, collapsible tree from a flat list of
- * model {@link import("./sidebar-model").FileEntry} records; single-child
- * folder chains collapse into one row (`deep/nested/`).
+ * Tree entry helpers bridged onto {@link FileActivityModel}.
  */
 import type { FileEntry as ModelEntry, FileMark } from "./sidebar-model";
 
-// ── Tree entry types ─────────────────────────────────────────────────────────
-
-/** A row in the file-activity sidebar: a folder or a file. */
 export type FileEntry =
 	| {
 			readonly kind: "dir";
-			/** `<folder path>`; the fold state and selection identity. */
 			readonly key: string;
 			readonly name: string;
 			readonly depth: number;
@@ -25,11 +17,9 @@ export type FileEntry =
 			readonly path: string;
 			readonly name: string;
 			readonly mark: FileMark;
-			/** Tree depth; absent in the flat path view. */
 			readonly depth?: number;
 	  };
 
-/** Selection identity of a file row. */
 export function fileKey(entry: ModelEntry): string {
 	return `file:${entry.path}`;
 }
@@ -40,7 +30,6 @@ interface Folder {
 	files: FileEntry[];
 }
 
-/** Rows of `files` in the flat path view (input order, newest first). */
 export function pathEntries(entries: readonly ModelEntry[]): FileEntry[] {
 	return entries.map(e => ({
 		kind: "file" as const,
@@ -51,11 +40,6 @@ export function pathEntries(entries: readonly ModelEntry[]): FileEntry[] {
 	}));
 }
 
-/**
- * Rows of `entries` as a folder tree: folders first (by name), then files
- * in input order; a folder holding only one folder merges with it; children of
- * folders in `collapsed` are hidden.
- */
 export function treeEntries(entries: readonly ModelEntry[], collapsed: ReadonlySet<string>): FileEntry[] {
 	const root: Folder = { name: "", folders: new Map(), files: [] };
 	for (const e of entries) {
@@ -94,11 +78,10 @@ export function treeEntries(entries: readonly ModelEntry[], collapsed: ReadonlyS
 		});
 		children.sort((left, right) => left.name.localeCompare(right.name));
 		for (const child of children) {
-			const path = `${prefix}${child.name}`;
-			const key = path;
-			const isCollapsed = collapsed.has(key);
-			out.push({ kind: "dir", key, name: child.name, depth, collapsed: isCollapsed });
-			if (!isCollapsed) walk(child, `${path}/`, depth + 1);
+			const p = `${prefix}${child.name}`;
+			const isCollapsed = collapsed.has(p);
+			out.push({ kind: "dir", key: p, name: child.name, depth, collapsed: isCollapsed });
+			if (!isCollapsed) walk(child, `${p}/`, depth + 1);
 		}
 		for (const file of folder.files) out.push(file);
 	};
