@@ -72,6 +72,7 @@ interface AppKeybindings {
 	"app.stt.pushToTalk": true;
 	"app.stt.toggle": true;
 	"app.live.toggle": true;
+	"app.files.toggle": true;
 }
 
 /** Application action identifier registered alongside the base TUI keybindings. */
@@ -366,6 +367,10 @@ export const KEYBINDINGS = {
 	"app.live.toggle": {
 		defaultKeys: "ctrl+l",
 		description: "Start or stop live voice mode (/live)",
+	},
+	"app.files.toggle": {
+		defaultKeys: "alt+s",
+		description: "Toggle the file-activity sidebar",
 	},
 } as const satisfies KeybindingDefinitions;
 

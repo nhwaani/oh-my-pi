@@ -137,6 +137,7 @@ export class NativeSurfaces {
 				const top = page();
 				return top ? bare(surface.layer().slice(top.index + 1)) : NONE;
 			}),
+			sidebar: computed(() => []),
 			focused: surface.focused,
 			focus: node => surface.focus(node),
 			dispose: () => {},

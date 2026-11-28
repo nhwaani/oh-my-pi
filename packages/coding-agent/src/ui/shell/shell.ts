@@ -37,6 +37,8 @@ import type { MouseTracking } from "@oh-my-pi/pi-tui/driver/io";
 import type { TranscriptScroll } from "@oh-my-pi/pi-tui/term/backend";
 import { staticEnvironment } from "@oh-my-pi/pi-tui/term/paint";
 import { renderBlock } from "@oh-my-pi/pi-tui/term/render";
+import { FileActivityModel } from "../apps/files/sidebar-model";
+import { FilesSidebar } from "../apps/files/sidebar";
 
 let terminalStylesLoaded = false;
 /**
@@ -114,6 +116,8 @@ export class Shell {
 	#home: UiNode | null = null;
 	#host: Host | undefined;
 	#theme: Accessor<Theme> | undefined;
+	#sidebarVisible: Signal<boolean> = signal(false);
+	readonly filesModel = new FileActivityModel();
 
 	constructor() {
 		this.overlays = new Overlays({
@@ -128,6 +132,7 @@ export class Shell {
 			main: () => (this.#native() ? [this.transcript.nativeNodes, nativeTail] : this.transcript.nodes),
 			dock: () => (this.#native() ? nativeDock : terminalDock),
 			layer: this.overlays.nodes,
+			sidebar: () => (this.#sidebarVisible() ? FilesSidebar({ model: this.filesModel }) : undefined),
 		}));
 	}
 
@@ -302,6 +307,14 @@ export class Shell {
 		}
 		return false;
 	}
+
+	/** Toggle the file-activity sidebar visibility. */
+	toggleSidebar(): void {
+		this.#sidebarVisible.set(!this.#sidebarVisible.peek());
+	}
+
+	/** Whether the file-activity sidebar is currently visible. */
+	readonly sidebarVisible: Accessor<boolean> = () => this.#sidebarVisible();
 
 	/** Handle keys nothing on the focus path consumed; newest first. Returns its removal. */
 	addGlobalKeyHandler(handler: (key: KeyEvent) => boolean): () => void {

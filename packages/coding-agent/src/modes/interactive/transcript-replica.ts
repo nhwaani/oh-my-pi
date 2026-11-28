@@ -78,7 +78,12 @@ export class TranscriptReplica {
 		const mode = host.mode;
 		const transcript = this.#transcript;
 		const presenter = new TranscriptPresenter({
-			shell: { transcript, host: undefined, overlays: host.shell.overlays, size: () => host.shell.size() },
+			shell: {
+				transcript,
+				host: undefined,
+				overlays: host.shell.overlays,
+				size: () => host.shell.size(),
+			},
 			get viewSession() {
 				return mode.viewSession;
 			},

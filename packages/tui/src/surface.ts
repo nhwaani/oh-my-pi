@@ -20,6 +20,13 @@ export interface SurfaceTemplate {
 	readonly main?: JSXNode;
 	readonly dock?: JSXNode;
 	readonly layer?: JSXNode;
+	/**
+	 * A persistent side panel alongside `main`, outside the settled-block
+	 * pipeline: it never scrolls into history, and it lives in a fixed-width
+	 * column between the `main` content and `dock`. When set, backends shrink
+	 * `main` to make room for it. Empty by default.
+	 */
+	readonly sidebar?: JSXNode;
 }
 
 const kSettled = Symbol("pi-tui.settled");
@@ -52,6 +59,8 @@ export interface Surface {
 	readonly main: Accessor<readonly UiNode[]>;
 	readonly dock: Accessor<readonly UiNode[]>;
 	readonly layer: Accessor<readonly UiNode[]>;
+	/** A fixed-width side panel alongside `main`, outside the settled-block pipeline. */
+	readonly sidebar: Accessor<readonly UiNode[]>;
 	/** The node holding keyboard focus (an `editor`, `input`, `list`, `picker`, …), or null. */
 	readonly focused: Accessor<UiNode | null>;
 	/** Move keyboard focus (both backends draw the caret/focus ring there and route keys to it). */
@@ -69,6 +78,7 @@ export function createSurface(template: () => SurfaceTemplate): Surface {
 			main: resolveChildren(regions.main),
 			dock: resolveChildren(regions.dock),
 			layer: resolveChildren(regions.layer),
+			sidebar: resolveChildren(regions.sidebar),
 			focused,
 			focus: node => focused.set(node),
 			dispose,
