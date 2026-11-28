@@ -678,6 +678,10 @@ export class InputController {
 			this.toggleToolOutputExpansion();
 			return true;
 		}
+		if (km.matches(key, "app.files.toggle")) {
+			this.ctx.shell.toggleSidebar();
+			return true;
+		}
 		return false;
 	}
 

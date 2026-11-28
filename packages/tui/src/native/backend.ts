@@ -591,7 +591,7 @@ export class NativeBackend {
 		const described = id === undefined ? null : this.#reconciler!.resolve({ id });
 		if (described) return this.#rooted(described);
 		const surface = this.#surface;
-		for (const roots of [surface.layer(), surface.dock(), surface.main()]) {
+		for (const roots of [surface.layer(), surface.sidebar(), surface.dock(), surface.main()]) {
 			const path = pathTo(roots, focused);
 			if (path.length > 0) return this.#rooted(path);
 		}

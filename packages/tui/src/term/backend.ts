@@ -267,8 +267,10 @@ function isFullscreen(node: UiNode): boolean {
 	return node.kind === "overlay" && "size" in props && props.size === "full";
 }
 
-/**
- * Columns a non-fullscreen overlay takes: its `size` fraction of the screen,
+/** The default width of the sidebar panel in cells. */
+const SIDEBAR_WIDTH = 28;
+
+/** Columns a non-fullscreen overlay takes: its `size` fraction of the screen,
  * or the terminal-only `term.width` (`"full"`, or a cell count) for sheets
  * whose terminal look spans the screen while Tern sizes them itself.
  */
@@ -1368,6 +1370,26 @@ export class TermBackend {
 
 		if (layer.length > 0) for (; free > 0; free--) viewport.push("");
 		for (const node of layer) place(viewport, node);
+
+		// Sidebar: paint the sidebar panel and append its rows to the right of the viewport.
+		const sidebarNodes = this.#surface.sidebar();
+		if (sidebarNodes.length > 0 && !flush && this.#options.screen?.() !== "fullscreen" && width > SIDEBAR_WIDTH) {
+			const sidebarBlock = this.#paint(sidebarNodes[0]!, SIDEBAR_WIDTH, height);
+			const sRows = sidebarBlock.rows;
+			const mainWidth = width - SIDEBAR_WIDTH;
+			const gap = " ".repeat(SIDEBAR_WIDTH);
+			const padSide = (row: string): string => padTo(row, SIDEBAR_WIDTH);
+			for (let i = 0; i < viewport.length; i++) {
+				const side = i < sRows.length ? padSide(sRows[i]!) : gap;
+				viewport[i] = padTo(sliceColumns(viewport[i]!, 0, mainWidth), mainWidth) + side;
+			}
+			if (sRows.length > viewport.length) {
+				for (let i = viewport.length; i < sRows.length; i++) {
+					viewport.push(" ".repeat(mainWidth) + padSide(sRows[i]!));
+				}
+			}
+		}
+
 		this.#hits = hits;
 		return { ...(history ? { history } : {}), viewport, cursor };
 	}
@@ -1564,7 +1586,7 @@ export class TermBackend {
 	}
 
 	#regions(): UiNode[] {
-		return [...this.#surface.layer(), ...this.#surface.dock(), ...this.#surface.main()];
+		return [...this.#surface.layer(), ...this.#surface.sidebar(), ...this.#surface.dock(), ...this.#surface.main()];
 	}
 
 	#widgetContext(path: readonly UiNode[]): WidgetContext {

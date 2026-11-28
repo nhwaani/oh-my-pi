@@ -5,6 +5,7 @@
  */
 import "./advisor-config/look";
 import "./apps/autoresearch/look";
+import "./apps/files/sidebar";
 import "./apps/git/app";
 import "./apps/git/colors";
 import "./apps/git/diff-pane";
